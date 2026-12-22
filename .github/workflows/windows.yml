@@ -34,6 +34,8 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test offscreen on WARP
         run: ctest --test-dir build -C Release --no-tests=error --verbose
+      - name: Test benchmark summarizers
+        run: python -m unittest discover -s tests -p "test_*.py"
       - name: Smoke-test GPU timestamps and upload ring
         run: build\Release\LuminanceLab.exe --benchmark 3 --repeats 1 --adapter warp --headless --output "$env:RUNNER_TEMP\sync-smoke.csv"
       - name: Summarize benchmark smoke test

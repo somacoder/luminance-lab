@@ -77,7 +77,7 @@ To collect actual per-present data, run the supplied PresentMon capture script:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-presentmon-benchmark.ps1 -Frames 600 -Trials 3
 ```
 
-The script downloads the official Intel PresentMon 2.6.1 CLI on first use and verifies its SHA-256 before caching it in your local tools folder. It captures wait and ring in separate, order-alternated trials, writes per-mode CSVs under the ignored `out\benchmarks` folder, and summarizes PresentMon's `MsBetweenPresents`, `MsInPresentAPI`, `MsGPUTime`, `MsGPUBusy` and display-latency fields where available. ETW capture requires an elevated console or membership in the Windows **Performance Log Users** group. If Windows denies trace-session access, the script stops; it does not elevate itself or change group membership. Run it only after arranging the required Windows permission. The D3D12 CPU and GPU timestamp benchmark works without ETW access.
+The script downloads the official Intel PresentMon 2.6.1 CLI on first use and verifies its SHA-256 before caching it in your local tools folder. It captures wait and ring in separate, order-alternated ETW sessions, writes per-mode CSVs under the ignored `out\benchmarks` folder, and summarizes the PresentMon v1/v2 frame interval, Present, CPU/GPU and display fields available in each capture. ETW capture requires an elevated console or membership in the Windows **Performance Log Users** group. If Windows denies trace-session access, the script stops; it does not elevate itself or change group membership. Run it only after arranging the required Windows permission. The D3D12 CPU and GPU timestamp benchmark works without ETW access.
 
 ## Development and references
 

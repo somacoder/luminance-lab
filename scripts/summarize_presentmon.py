@@ -13,11 +13,13 @@ from pathlib import Path
 from summarize_benchmark import median_interval, percentile
 
 METRICS = (
-    ("MsBetweenPresents", "Present-to-present"),
-    ("MsInPresentAPI", "Time in Present"),
-    ("MsGPUTime", "GPU time"),
-    ("MsGPUBusy", "GPU busy"),
-    ("DisplayLatency", "Display latency"),
+    ("frame_interval", "Frame interval", ("MsBetweenPresents", "FrameTime")),
+    ("present_api", "Time in Present API", ("MsInPresentAPI",)),
+    ("cpu_busy", "CPU busy", ("MsCPUBusy", "CPUBusy")),
+    ("cpu_wait", "CPU wait", ("MsCPUWait", "CPUWait")),
+    ("gpu_time", "GPU time", ("MsGPUTime", "GPUTime")),
+    ("gpu_busy", "GPU busy", ("MsGPUBusy", "GPUBusy")),
+    ("display_latency", "Display latency", ("DisplayLatency",)),
 )
 
 
@@ -36,13 +38,20 @@ def read_captures(paths):
             reader = csv.DictReader(file)
             if reader.fieldnames is None or "Application" not in reader.fieldnames:
                 raise ValueError(f"{path}: missing the PresentMon Application column")
-            available = [column for column, _ in METRICS if column in reader.fieldnames]
-            if not available:
+            available = {
+                key: next((column for column in columns if column in reader.fieldnames), None)
+                for key, _, columns in METRICS
+            }
+            if not any(available.values()):
                 raise ValueError(f"{path}: none of the supported PresentMon duration columns were found")
+            used_columns = ", ".join(column for column in available.values() if column)
+            print(f"{path.name}: {used_columns}")
             for line, row in enumerate(reader, 2):
                 if (row.get("Application") or "").strip().lower() != "luminancelab.exe":
                     continue
-                for column in available:
+                for key, column in available.items():
+                    if not column:
+                        continue
                     value = (row.get(column) or "").strip()
                     if not value or value.upper() == "NA":
                         continue
@@ -52,7 +61,7 @@ def read_captures(paths):
                         raise ValueError(f"{path}:{line}: invalid {column} value {value!r}") from error
                     if not math.isfinite(duration) or duration < 0:
                         raise ValueError(f"{path}:{line}: invalid negative or nonfinite {column} value")
-                    samples[mode][column].append(duration)
+                    samples[mode][key].append(duration)
     if not samples or set(samples) != {"wait", "ring"}:
         raise ValueError("need successful PresentMon captures for both wait and ring modes")
     for mode in ("wait", "ring"):
@@ -66,8 +75,8 @@ def summarize(paths):
     rng_seed = 20261222
     for mode in ("wait", "ring"):
         print(f"{mode}:")
-        for column, label in METRICS:
-            values = samples[mode].get(column, [])
+        for key, label, _ in METRICS:
+            values = samples[mode].get(key, [])
             if not values:
                 print(f"  {label}: no usable values (not reported or unavailable for these presents)")
                 continue

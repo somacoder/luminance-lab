@@ -53,10 +53,11 @@ try {
             $arguments = @(
                 '--process_name', 'LuminanceLab.exe',
                 '--output_file', "`"$presentCsv`"",
+                '--session_name', "LuminanceLab-$('{0:D2}' -f $trial)-$mode",
                 '--timed', '120',
                 '--terminate_after_timed',
                 '--terminate_on_proc_exit',
-                '--v2_metrics',
+                '--v1_metrics',
                 '--no_console_stats'
             )
             $capture = Start-Process -FilePath $presentMon -ArgumentList $arguments -WindowStyle Hidden -PassThru
@@ -79,6 +80,7 @@ try {
             if ($capture.ExitCode -ne 0 -or !(Test-Path -LiteralPath $presentCsv -PathType Leaf)) {
                 throw "PresentMon capture failed in trial $trial ($mode), code $($capture.ExitCode)."
             }
+            Start-Sleep -Seconds 2
             $cpuFiles.Add($cpuCsv)
             $presentMonFiles.Add($presentCsv)
             Write-Output "Captured trial $trial ($mode): $presentCsv"
