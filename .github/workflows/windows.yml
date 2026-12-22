@@ -1,0 +1,40 @@
+name: Windows D3D12
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  warp:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch Microsoft WARP 1.0.23
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'warp.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'warp'
+          $url = 'https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.warp/1.0.23/microsoft.direct3d.warp.1.0.23.nupkg'
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '700769C2BEEEA43561F0A0E4337532FBD712BE37DB8A005AB72F17823F34F3F5') {
+            throw 'WARP package checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $dll = (Resolve-Path "$dir\build\native\bin\x64\d3d10warp.dll").Path
+          "WARP_DLL=$dll" >> $env:GITHUB_ENV
+
+      - name: Configure x64
+        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON "-DWARP_DLL=$env:WARP_DLL"
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test offscreen on WARP
+        run: ctest --test-dir build -C Release --no-tests=error --verbose
+      - name: Smoke-test GPU timestamps and upload ring
+        run: build\Release\LuminanceLab.exe --benchmark 3 --repeats 1 --adapter warp --headless --output "$env:RUNNER_TEMP\sync-smoke.csv"
+      - name: Summarize benchmark smoke test
+        run: python scripts\summarize_benchmark.py "$env:RUNNER_TEMP\sync-smoke.csv"
